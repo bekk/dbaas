@@ -24,6 +24,11 @@ The default deployment targets `europe-north2` and project
 - CloudNativePG operator with PodMonitor and Grafana dashboard support.
 - A sample database module instance named `evenh`.
 
+## Architecture
+
+![DBaaS PoC architecture](docs/architecture.svg)
+
+
 ## Repository Layout
 
 ```text
