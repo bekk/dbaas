@@ -20,3 +20,8 @@ variable "disk_type" {
   description = "Name of StorageClass"
   default     = "dynamic-rwo" // Ensure Hyperdisk
 }
+
+variable "dns_name" {
+  type        = string
+  description = "The wildcard DNS name that points to the provisioned IP, e.g. 'pg.hostname.com' for provisioning 'my-instance.pg.hostname.com'"
+}

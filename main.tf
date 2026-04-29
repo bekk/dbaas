@@ -5,9 +5,11 @@ locals {
 }
 
 module "postgres" {
-  source     = "./modules/db"
-  for_each   = local.instance_names
-  name       = each.key
+  source   = "./modules/db"
+  for_each = local.instance_names
+  name     = each.key
+  dns_name = var.dns_name
+
   depends_on = [module.addons]
 }
 

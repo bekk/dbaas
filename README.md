@@ -1,33 +1,37 @@
-# dbaas
+# DBaaS (PostgreSQL)
 
 Terraform PoC for running CloudNativePG databases on a private GKE cluster in
 GCP, exposed through Istio Gateway API with TLS passthrough.
 
-The default deployment targets `europe-north2` and project
-`platform-engineering-25-26`.
+Made for a presentation in the practice group Platform Engineering at Bekk, Spring 2026.
+
+> **Note:** This is a technical PoC and intentionally skips several production
+> concerns, including NetworkPolicies, explicit firewall hardening, secret
+> handling, and a complete configuration surface. It should not be used as-is in
+> production.
+>
+> Terraform is used here to make the PoC easy to reproduce. It may not be the
+> right end-user interface for a production DBaaS.
 
 ## What This Creates
 
-- GCP APIs for Compute and GKE.
-- A regional VPC, subnet, secondary pod/service ranges, Cloud Router, and Cloud NAT.
-- A private GKE cluster using Dataplane V2.
-- A spot-only N4 node pool using Hyperdisk Balanced.
-- Istio ambient components:
-  - `base`
-  - `istiod`
-  - `cni`
-  - `ztunnel`
-- Gateway API experimental CRDs pinned to `v1.4.0`.
-- An Istio-managed external Gateway for PostgreSQL traffic.
-- cert-manager with an ACME `ClusterIssuer`.
-- kube-prometheus-stack and Grafana.
-- CloudNativePG operator with PodMonitor and Grafana dashboard support.
-- A sample database module instance named `evenh`.
+This repository builds the PoC in layers:
+
+- GCP infrastructure: project services, regional VPC networking, subnet and
+  secondary pod/service ranges, Cloud Router, Cloud NAT, and a private GKE
+  cluster with a spot-only N4 node pool.
+- Cluster platform layer: Gateway API CRDs, Istio in ambient mode
+  (`base`, `istiod`, `cni`, and `ztunnel`), an Istio-managed external Gateway
+  for PostgreSQL traffic, cert-manager with an ACME `ClusterIssuer`,
+  kube-prometheus-stack/Grafana, and the CloudNativePG operator.
+- Database provisioning module: `modules/db` creates one managed PostgreSQL
+  instance per module invocation, including the namespace, ambient label,
+  serving certificate, CloudNativePG `Cluster`, `TLSRoute`, `PodMonitor`, and
+  connection string outputs (not safe for production).
 
 ## Architecture
 
 ![DBaaS PoC architecture](docs/architecture.svg)
-
 
 ## Repository Layout
 
@@ -51,23 +55,8 @@ hack/grafana.sh           Port-forward Grafana
 
 - Terraform `>= 1.14.9`
 - `gcloud` authenticated for the target GCP project
-- Access to the GCS backend bucket `dbaas-tf`
 - `kubectl`
-- `psql` with support for `sslnegotiation=direct` for TLSRoute/SNI access
-
-## Apply
-
-Initialize Terraform:
-
-```sh
-terraform init
-```
-
-Apply:
-
-```sh
-terraform apply
-```
+- For testing: `psql` with support for `sslnegotiation=direct` for TLSRoute/SNI access
 
 Get cluster credentials:
 
@@ -113,30 +102,35 @@ The DB module creates:
 
 - Namespace `managed-db-<name>`
 - Ambient namespace label: `istio.io/dataplane-mode=ambient`
-- Let's Encrypt serving certificate for `<name>.pg.bekk.evenh.net`
+- Let's Encrypt serving certificate for `<name>.<dns_name>`
 - CloudNativePG `Cluster`
 - Gateway API `TLSRoute`
 - Prometheus `PodMonitor`
-- A visible PoC output with a ready-to-paste `psql` command
+- A visible PoC output with libpq/psql and JDBC connection strings
 
 ## Connecting To PostgreSQL
 
-Terraform outputs a map of `psql` commands keyed by instance name:
+Terraform outputs a map of connection strings keyed by instance name:
 
 ```sh
 terraform output postgres_creds
 ```
 
-The command is intentionally quoted because libpq connection strings must be
-passed as one shell argument:
+Use it to connect using an up-to-date psql client like this:
 
 ```sh
-psql "host=itworks.pg.bekk.evenh.net port=5432 dbname=app user=app password=... sslmode=require sslnegotiation=direct"
+psql "host=instance.hostname.com port=5432 dbname=app user=app password=... sslmode=require sslnegotiation=direct"
 ```
 
-`sslnegotiation=direct` is required for the Istio `TLSRoute`. A plain `telnet`
-or default PostgreSQL SSL negotiation does not send a TLS ClientHello with SNI as
-the first bytes, so the Gateway cannot select the TLSRoute.
+JDBC clients should use the same external hostname and direct TLS negotiation (supported from JDBC driver 42.7.4):
+
+```text
+jdbc:postgresql://instance.hostname.com:5432/app?user=app&password=...&sslmode=require&sslNegotiation=direct
+```
+
+`sslnegotiation=direct` is required because the Istio `TLSRoute` matches on SNI.
+Plain `telnet` or default PostgreSQL SSL negotiation will not work because they
+do not send a TLS ClientHello as the first bytes on the connection.
 
 ## Grafana
 

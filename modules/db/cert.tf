@@ -1,6 +1,6 @@
 locals {
   serving_cert_name = "serving"
-  hostname          = "${var.name}.pg.bekk.evenh.net"
+  hostname          = "${var.name}.${var.dns_name}"
 }
 
 data "http" "isrg_root_x1" {

@@ -13,3 +13,8 @@ variable "istio_version" {
   description = "Istio Helm chart version to install."
   default     = "1.29.2"
 }
+
+variable "dns_name" {
+  type        = string
+  description = "The wildcard DNS name that points to the provisioned IP, e.g. 'pg.hostname.com' for provisioning 'my-instance.pg.hostname.com'"
+}

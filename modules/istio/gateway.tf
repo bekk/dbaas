@@ -82,7 +82,7 @@ resource "kubectl_manifest" "gateway" {
           name     = "http"
           port     = 80
           protocol = "HTTP"
-          hostname = "*.pg.bekk.evenh.net"
+          hostname = "*.${var.dns_name}"
           allowedRoutes = {
             namespaces = {
               from = "All"
@@ -94,7 +94,7 @@ resource "kubectl_manifest" "gateway" {
           name     = "pg"
           port     = 5432
           protocol = "TLS"
-          hostname = "*.pg.bekk.evenh.net"
+          hostname = "*.${var.dns_name}"
           tls = {
             mode = "Passthrough"
           }

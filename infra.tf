@@ -27,6 +27,7 @@ module "istio" {
   source     = "./modules/istio"
   project_id = var.project_id
   region     = var.region
+  dns_name   = var.dns_name
 
   depends_on = [module.gcp]
 }
